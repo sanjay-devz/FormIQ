@@ -11,23 +11,6 @@ const DEFAULT_SETTINGS = {
   simulateError: false
 };
 
-const SEED_HISTORY = [
-  {
-    id: "seed-1",
-    tone: "friendly",
-    original: SAMPLE_DRAFTS["client-followup"].text,
-    polished: SAMPLE_DRAFTS["client-followup"].rewrites.friendly[0],
-    timestamp: Date.now() - 1000 * 60 * 52
-  },
-  {
-    id: "seed-2",
-    tone: "concise",
-    original: SAMPLE_DRAFTS["feedback-request"].text,
-    polished: SAMPLE_DRAFTS["feedback-request"].rewrites.concise[0],
-    timestamp: Date.now() - 1000 * 60 * 60 * 5
-  }
-];
-
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
@@ -49,11 +32,13 @@ function saveSettings(settings) {
 function loadHistory() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_HISTORY);
-    if (!raw) return [...SEED_HISTORY];
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...SEED_HISTORY];
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => !String(entry?.id || "").startsWith("seed-"))
+      : [];
   } catch {
-    return [...SEED_HISTORY];
+    return [];
   }
 }
 
@@ -748,14 +733,13 @@ els.simulateErrorToggle.addEventListener("change", (e) => {
 
 els.resetSettingsBtn.addEventListener("click", () => {
   state.settings = { ...DEFAULT_SETTINGS };
-  state.history = [...SEED_HISTORY];
+  state.history = [];
   saveSettings(state.settings);
   saveHistory(state.history);
   setToneUI(state.settings.defaultTone);
   setCompareModeUI(state.settings.compareMode);
   updateHistoryBadge();
   syncSettingsUI();
-  loadSampleDraft("team-update", { autoImprove: true });
   showToast("Workspace preferences reset");
 });
 
@@ -765,8 +749,10 @@ function init() {
   setCompareModeUI(state.compareMode);
   updateHistoryBadge();
   syncSettingsUI();
-  loadSampleDraft("team-update", { autoImprove: false });
-  runImprove({ recordHistory: false, delayMs: 0 });
+  els.draftInput.value = "";
+  els.sampleChips.forEach((chip) => chip.classList.remove("is-selected"));
+  updateDraftStats();
+  setOutputMode("empty");
 }
 
 init();
