@@ -1,4 +1,4 @@
-import { createAIResult, SAMPLE_DRAFTS, TONE_META } from "./rewriter.js";
+import { SAMPLE_DRAFTS, TONE_META } from "./editor-data.js";
 
 const STORAGE_KEY_SETTINGS = "tracewise.settings.v1";
 const STORAGE_KEY_HISTORY = "tracewise.history.v1";
@@ -10,6 +10,101 @@ const DEFAULT_SETTINGS = {
   compareMode: "highlighted",
   simulateError: false
 };
+
+function computeWordDiff(beforeText, afterText) {
+  const tokenize = (value) => value.trim().split(/\s+/).filter(Boolean);
+  const before = tokenize(beforeText);
+  const after = tokenize(afterText);
+  const rows = before.length + 1;
+  const columns = after.length + 1;
+
+  if (before.length * after.length > 90_000) {
+    return [
+      { type: "del", text: beforeText.trim() },
+      { type: "add", text: afterText.trim() }
+    ];
+  }
+
+  const lengths = Array.from({ length: rows }, () => new Uint16Array(columns));
+  for (let i = before.length - 1; i >= 0; i -= 1) {
+    for (let j = after.length - 1; j >= 0; j -= 1) {
+      lengths[i][j] = before[i] === after[j]
+        ? lengths[i + 1][j + 1] + 1
+        : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+    }
+  }
+
+  const tokens = [];
+  let i = 0;
+  let j = 0;
+  while (i < before.length && j < after.length) {
+    if (before[i] === after[j]) {
+      tokens.push({ type: "same", text: after[j] });
+      i += 1;
+      j += 1;
+    } else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
+      tokens.push({ type: "del", text: before[i++] });
+    } else {
+      tokens.push({ type: "add", text: after[j++] });
+    }
+  }
+  while (i < before.length) tokens.push({ type: "del", text: before[i++] });
+  while (j < after.length) tokens.push({ type: "add", text: after[j++] });
+
+  return tokens.reduce((merged, token) => {
+    const previous = merged[merged.length - 1];
+    if (previous?.type === token.type) previous.text += ` ${token.text}`;
+    else merged.push({ ...token });
+    return merged;
+  }, []);
+}
+
+function createAIResult({ text, polished, tone = "professional", variation = 0 }) {
+  const original = text.trim();
+  const cleanPolished = polished.trim();
+  const originalWords = original.split(/\s+/).filter(Boolean).length;
+  const polishedWords = cleanPolished.split(/\s+/).filter(Boolean).length;
+  const diffPct = originalWords > 0
+    ? Math.round(((originalWords - polishedWords) / originalWords) * 100)
+    : 0;
+  const suggestions = [
+    {
+      category: "Clarity",
+      title: diffPct >= 8 ? "Trimmed extra filler" : "Sharpened structure",
+      detail: diffPct >= 8
+        ? `Reduced wordiness by ${diffPct}% so your core message lands faster.`
+        : "Brought your main point forward so readers understand the takeaway immediately."
+    },
+    {
+      category: "Grammar",
+      title: "Refined grammar & punctuation",
+      detail: "Corrected grammar and punctuation while preserving the original meaning."
+    },
+    {
+      category: "Tone",
+      title: `${TONE_META[tone].label} balance`,
+      detail: `Adjusted phrasing to match a ${TONE_META[tone].label.toLowerCase()} tone.`
+    }
+  ];
+  if (originalWords > 26) {
+    suggestions.push({
+      category: "Flow",
+      title: "Easier reading rhythm",
+      detail: "Improved sentence flow while keeping the original message intact."
+    });
+  }
+
+  return {
+    original,
+    polished: cleanPolished,
+    tone,
+    variation,
+    diffTokens: computeWordDiff(original, cleanPolished),
+    suggestions: suggestions.slice(0, 4),
+    originalWords,
+    polishedWords
+  };
+}
 
 function loadSettings() {
   try {
