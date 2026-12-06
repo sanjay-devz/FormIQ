@@ -1,4 +1,4 @@
-import { improveText, SAMPLE_DRAFTS, TONE_META } from "./rewriter.js";
+import { createAIResult, SAMPLE_DRAFTS, TONE_META } from "./rewriter.js";
 
 const STORAGE_KEY_SETTINGS = "tracewise.settings.v1";
 const STORAGE_KEY_HISTORY = "tracewise.history.v1";
@@ -73,6 +73,7 @@ const state = {
   compareMode: "highlighted",
   variation: 0,
   currentResult: null,
+  requestId: 0,
   isLoading: false,
   loadingTimer: null,
   toastTimer: null,
@@ -257,9 +258,8 @@ function renderResult(result) {
   state.currentResult = result;
   els.polishedText.textContent = result.polished;
   const variationLabel = result.variation > 0 ? ` · Version ${(result.variation % 3) + 1}` : "";
-  els.outputMeta.textContent = `Voice preserved · ${result.polishedWords} ${
-    result.polishedWords === 1 ? "word" : "words"
-  }${variationLabel}`;
+  els.outputMeta.textContent = `Voice preserved · ${result.polishedWords} ${result.polishedWords === 1 ? "word" : "words"
+    }${variationLabel}`;
 
   // Comparison summary
   const diffWords = result.originalWords - result.polishedWords;
@@ -346,8 +346,9 @@ function updateHistoryBadge() {
   els.historyCountBadge.hidden = count === 0;
 }
 
-function runImprove({ recordHistory = true, delayMs = 460 } = {}) {
+async function runImprove({ recordHistory = true, delayMs = 460 } = {}) {
   clearTimeout(state.loadingTimer);
+  const requestId = ++state.requestId;
   const rawText = els.draftInput.value.trim();
   const wordCount = countWords(rawText);
 
@@ -376,31 +377,52 @@ function runImprove({ recordHistory = true, delayMs = 460 } = {}) {
     return;
   }
 
-  if (delayMs === 0) {
-    const result = improveText({
-      text: rawText,
-      tone: state.selectedTone,
-      voiceLevel: state.settings.voiceLevel,
-      spelling: state.settings.spelling,
-      variation: state.variation
+  if (delayMs > 0) {
+    await new Promise((resolve) => {
+      state.loadingTimer = setTimeout(resolve, delayMs);
     });
-    renderResult(result);
-    if (recordHistory) addHistoryEntry(result);
-    return;
+    if (requestId !== state.requestId) return;
   }
 
   setOutputMode("loading");
-  state.loadingTimer = setTimeout(() => {
-    const result = improveText({
+  const requestTone = state.selectedTone;
+  const requestVoiceLevel = state.settings.voiceLevel;
+  const requestSpelling = state.settings.spelling;
+  const requestVariation = state.variation;
+  try {
+    const response = await fetch("/api/improve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: rawText,
+        tone: requestTone,
+        voiceLevel: requestVoiceLevel,
+        spelling: requestSpelling,
+        variation: requestVariation
+      })
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "The writing service could not complete this request.");
+    }
+    if (requestId !== state.requestId) return;
+    const result = createAIResult({
       text: rawText,
-      tone: state.selectedTone,
-      voiceLevel: state.settings.voiceLevel,
-      spelling: state.settings.spelling,
-      variation: state.variation
+      polished: payload.polished,
+      tone: requestTone,
+      variation: requestVariation
     });
     renderResult(result);
     if (recordHistory) addHistoryEntry(result);
-  }, delayMs);
+  } catch (error) {
+    if (requestId !== state.requestId) return;
+    setOutputMode("error", {
+      title: "Couldn't finish polishing just now",
+      description: error.message || "The writing service is temporarily unavailable. Please try again.",
+      actionLabel: "Try again",
+      actionType: "retry"
+    });
+  }
 }
 
 async function copyTextToClipboard(text, buttonEl, labelEl) {
@@ -573,6 +595,9 @@ els.sampleChips.forEach((chip) => {
 });
 
 els.draftInput.addEventListener("input", () => {
+  state.requestId += 1;
+  clearTimeout(state.loadingTimer);
+  if (!els.outputLoadingState.hidden) setOutputMode("empty");
   updateDraftStats();
   els.sampleChips.forEach((chip) => {
     const sample = SAMPLE_DRAFTS[chip.dataset.sample];
@@ -593,6 +618,7 @@ els.draftInput.addEventListener("keydown", (e) => {
 
 els.clearDraftBtn.addEventListener("click", () => {
   clearTimeout(state.loadingTimer);
+  state.requestId += 1;
   els.draftInput.value = "";
   els.sampleChips.forEach((chip) => chip.classList.remove("is-selected"));
   updateDraftStats();

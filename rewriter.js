@@ -464,6 +464,53 @@ export function computeWordDiff(beforeText, afterText) {
   return merged;
 }
 
+export function createAIResult({ text, polished, tone = "professional", variation = 0 }) {
+  const original = text.trim();
+  const cleanPolished = polished.trim();
+  const originalWords = original.split(/\s+/).filter(Boolean).length;
+  const polishedWords = cleanPolished.split(/\s+/).filter(Boolean).length;
+  const diffPct = originalWords > 0
+    ? Math.round(((originalWords - polishedWords) / originalWords) * 100)
+    : 0;
+  const suggestions = [
+    {
+      category: "Clarity",
+      title: diffPct >= 8 ? "Trimmed extra filler" : "Sharpened structure",
+      detail: diffPct >= 8
+        ? `Reduced wordiness by ${diffPct}% so your core message lands faster.`
+        : "Brought your main point forward so readers understand the takeaway immediately."
+    },
+    {
+      category: "Grammar",
+      title: "Refined grammar & punctuation",
+      detail: "Corrected grammar and punctuation while preserving the original meaning."
+    },
+    {
+      category: "Tone",
+      title: `${TONE_META[tone].label} balance`,
+      detail: `Adjusted phrasing to match a ${TONE_META[tone].label.toLowerCase()} tone.`
+    }
+  ];
+  if (originalWords > 26) {
+    suggestions.push({
+      category: "Flow",
+      title: "Easier reading rhythm",
+      detail: "Improved sentence flow while keeping the original message intact."
+    });
+  }
+
+  return {
+    original,
+    polished: cleanPolished,
+    tone,
+    variation,
+    diffTokens: computeWordDiff(original, cleanPolished),
+    suggestions: suggestions.slice(0, 4),
+    originalWords,
+    polishedWords
+  };
+}
+
 function buildSuggestions({ original, polished, tone, signals }) {
   const suggestions = [];
   const origWords = original.trim().split(/\s+/).filter(Boolean).length;
