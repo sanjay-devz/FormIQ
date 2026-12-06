@@ -24,3 +24,13 @@ for each environment you use:
 
 Deploy the project. Vercel serves the static page and maps `api/improve.py` to
 `/api/improve`. There are no third-party Python packages to install.
+
+# Contributors
+
+## Project manager - Shafika Fathima S 
+- project idea and planning. 
+- design and palette colour decisions.
+- frontend and UI/UX
+
+### Worker - Sanjay M 
+- developer 
