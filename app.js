@@ -84,10 +84,6 @@ state.compareMode = state.settings.compareMode;
 
 // DOM Elements
 const els = {
-  sidebar: document.getElementById("sidebar"),
-  sidebarBackdrop: document.getElementById("sidebarBackdrop"),
-  mobileMenuBtn: document.getElementById("mobileMenuBtn"),
-  mobileCloseBtn: document.getElementById("mobileCloseBtn"),
   navButtons: document.querySelectorAll("[data-nav]"),
   views: {
     editor: document.getElementById("view-editor"),
@@ -176,12 +172,6 @@ function updateDraftStats() {
   }
 }
 
-function setMobileDrawer(open) {
-  els.sidebar.classList.toggle("is-open", open);
-  els.sidebarBackdrop.hidden = !open;
-  els.mobileMenuBtn.setAttribute("aria-expanded", String(open));
-}
-
 function switchView(viewName) {
   state.view = viewName;
   Object.entries(els.views).forEach(([name, el]) => {
@@ -190,7 +180,7 @@ function switchView(viewName) {
     el.classList.toggle("is-active", active);
   });
 
-  document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
+  document.querySelectorAll(".nav-circle-btn[data-nav]").forEach((btn) => {
     const active = btn.dataset.nav === viewName;
     btn.classList.toggle("is-active", active);
     if (active) {
@@ -206,7 +196,6 @@ function switchView(viewName) {
   if (viewName === "settings") {
     syncSettingsUI();
   }
-  setMobileDrawer(false);
 }
 
 function setToneUI(tone) {
@@ -567,16 +556,6 @@ function syncSettingsUI() {
 }
 
 // Event Listeners
-els.mobileMenuBtn.addEventListener("click", () => setMobileDrawer(true));
-els.mobileCloseBtn.addEventListener("click", () => setMobileDrawer(false));
-els.sidebarBackdrop.addEventListener("click", () => setMobileDrawer(false));
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    setMobileDrawer(false);
-  }
-});
-
 els.navButtons.forEach((btn) => {
   btn.addEventListener("click", (e) => {
     e.preventDefault();
