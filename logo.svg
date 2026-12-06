@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="squircleBg" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#193657" />
+      <stop offset="100%" stop-color="#0E243D" />
+    </linearGradient>
+    <linearGradient id="leafFill" x1="42" y1="84" x2="86" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#339D90" />
+      <stop offset="100%" stop-color="#42B5A5" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Icon Container -->
+  <path
+    d="M64 4C106 4 124 22 124 64C124 106 106 124 64 124C22 124 4 106 4 64C4 22 22 4 64 4Z"
+    fill="url(#squircleBg)"
+  />
+
+  <!-- Teal Leaf Mark -->
+  <path
+    d="M42.5 85.5C41.5 58 56.5 41.5 85 41C85.5 69.5 69 84.5 42.5 85.5Z"
+    fill="url(#leafFill)"
+  />
+
+  <!-- Diagonal Vein Cut -->
+  <path
+    d="M39 89L66.5 61.5"
+    stroke="#122B47"
+    stroke-width="7.5"
+    stroke-linecap="round"
+  />
+</svg>

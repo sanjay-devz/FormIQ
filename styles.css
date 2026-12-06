@@ -137,16 +137,19 @@ body {
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, var(--cherry-800) 0%, var(--cherry-900) 100%);
-  color: var(--butternut-500);
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 14px rgba(31, 75, 111, 0.22);
   flex-shrink: 0;
+  filter: drop-shadow(0 6px 14px rgba(18, 43, 71, 0.18));
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand-name {
